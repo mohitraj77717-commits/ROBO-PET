@@ -20,7 +20,7 @@
  *   3. Display:   show_date, show_time, show_temperature, show_timer
  *
  * Serial Protocol: 115200 Baud, JSON:
- *   {"type": "cmd", "emotion": "happy", "action": "dance"}
+ *   {"type": "cmd", "emotion": "happy", "movement": "dance"}
  *   {"type": "cmd", "display": "show_time", "value": "12:30 PM"}
  *   {"type": "cmd", "display": "show_date", "value": "Sun, Nov 29, 2026"}
  *   {"type": "cmd", "display": "show_temperature", "value": "23.0 C", "desc": "Sunny"}
@@ -316,12 +316,15 @@ void handleSerialCommand(const String& jsonStr) {
     }
   }
 
-  // C. Extract action/movement if present
-  if (doc.containsKey("action")) {
-    const char* act = doc["action"];
-    if (act && strlen(act) > 0 && strcmp(act, "null") != 0 && strcmp(act, "none") != 0) {
-      startMovement(String(act));
-    }
+  // C. Extract movement if present (with fallback to action for backward compatibility)
+  const char* act = nullptr;
+  if (doc.containsKey("movement")) {
+    act = doc["movement"];
+  } else if (doc.containsKey("action")) {
+    act = doc["action"];
+  }
+  if (act && strlen(act) > 0 && strcmp(act, "null") != 0 && strcmp(act, "none") != 0) {
+    startMovement(String(act));
   }
 
   // D. Handle alert event (e.g. timer expired from backend)
@@ -337,6 +340,8 @@ void handleSerialCommand(const String& jsonStr) {
   // Confirm receipt to backend
   Serial.print("{\"type\":\"ack\",\"emotion\":\"");
   Serial.print(currentEmotion);
+  Serial.print("\",\"movement\":\"");
+  Serial.print(currentAction);
   Serial.print("\",\"action\":\"");
   Serial.print(currentAction);
   Serial.print("\",\"display\":\"");

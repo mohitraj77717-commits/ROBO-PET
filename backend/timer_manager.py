@@ -9,9 +9,11 @@ logger = logging.getLogger("RoboPet.TimerManager")
 
 class TimerManager:
     def __init__(self, on_timer_expire: Optional[Callable[[str], None]] = None,
-                 on_timer_tick: Optional[Callable[[int, int, str], None]] = None):
+                 on_timer_tick: Optional[Callable[[int, int, str], None]] = None,
+                 on_timer_cancel: Optional[Callable[[], None]] = None):
         self.on_timer_expire = on_timer_expire
         self.on_timer_tick = on_timer_tick
+        self.on_timer_cancel = on_timer_cancel
         self._lock = threading.Lock()
         self.is_active = False
         self.duration = 0
@@ -58,6 +60,12 @@ class TimerManager:
             self._cancel_internal()
 
         logger.info("Timer cancelled")
+        if was_active and self.on_timer_cancel:
+            try:
+                self.on_timer_cancel()
+            except Exception as e:
+                logger.error(f"Error in timer cancel callback: {e}")
+
         return {
             "success": True,
             "message": "Timer cancelled." if was_active else "No timer was active.",

@@ -87,6 +87,7 @@ def create_app() -> Flask:
             return jsonify({
                 "response": final_result.get("response", "Beep boop!"),
                 "emotion": final_result.get("emotion", "neutral"),
+                "movement": final_result.get("movement") or final_result.get("action"),
                 "action": final_result.get("action"),
                 "metadata": final_result.get("metadata", {})
             }), 200

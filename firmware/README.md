@@ -101,12 +101,12 @@ Install these via the **Arduino IDE Library Manager** (`Ctrl+Shift+I`):
 Incoming commands from the Python backend are newline-delimited JSON objects:
 
 ```json
-{"type": "cmd", "emotion": "happy", "action": "dance"}
-{"type": "cmd", "emotion": "neutral", "action": "look"}
-{"type": "cmd", "emotion": "sad", "action": "nod"}
-{"type": "cmd", "emotion": "confused", "action": "shake"}
-{"type": "cmd", "emotion": "happy", "action": "wave"}
-{"type": "cmd", "emotion": "happy", "action": "wiggle"}
+{"type": "cmd", "emotion": "happy", "movement": "dance"}
+{"type": "cmd", "emotion": "neutral", "movement": "look"}
+{"type": "cmd", "emotion": "sad", "movement": "nod"}
+{"type": "cmd", "emotion": "confused", "movement": "shake"}
+{"type": "cmd", "emotion": "happy", "movement": "wave"}
+{"type": "cmd", "emotion": "happy", "movement": "wiggle"}
 {"type": "cmd", "display": "show_time", "value": "12:30 PM"}
 {"type": "cmd", "display": "show_date", "value": "Sun, Nov 29, 2026"}
 {"type": "cmd", "display": "show_temperature", "value": "23.0 C", "desc": "Sunny"}

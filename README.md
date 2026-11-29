@@ -215,6 +215,7 @@ The Arduino C++ firmware (`firmware/robo_pet_esp32/robo_pet_esp32.ino`) implemen
     "state": {
       "emotion": "neutral",
       "action": "look",
+      "movement": "look",
       "display": "time"
     }
   }
@@ -228,6 +229,7 @@ The Arduino C++ firmware (`firmware/robo_pet_esp32/robo_pet_esp32.ino`) implemen
     "success": true,
     "message": "Performing movement: dance!",
     "emotion": "happy",
+    "movement": "dance",
     "action": "dance",
     "command": "dance",
     "category": "movements"

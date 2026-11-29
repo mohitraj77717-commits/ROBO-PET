@@ -19,9 +19,10 @@ class RobotController:
         # Link serial manager
         self.serial_mgr = SerialManager()
         
-        # Register timer expire and tick callbacks
+        # Register timer expire, tick, and cancel callbacks
         self.timer_mgr.on_timer_expire = self._handle_timer_expired
         self.timer_mgr.on_timer_tick = self._handle_timer_tick
+        self.timer_mgr.on_timer_cancel = self._handle_timer_cancelled
 
         # Current state
         self.current_emotion = "neutral"
@@ -46,6 +47,17 @@ class RobotController:
             "remaining": remaining,
             "total": total,
             "label": label
+        })
+
+    def _handle_timer_cancelled(self):
+        """Called when active countdown timer is cancelled to notify ESP32 OLED."""
+        logger.info("Sending timer cancellation to ESP32 OLED")
+        self.serial_mgr.send_command({
+            "type": "cmd",
+            "display": "show_timer",
+            "remaining": 0,
+            "total": 0,
+            "cancelled": True
         })
 
     def execute_ai_intent(self, ai_output: Dict[str, Any]) -> Dict[str, Any]:
@@ -82,7 +94,7 @@ class RobotController:
         payload = {
             "type": "cmd",
             "emotion": emotion,
-            "action": action
+            "movement": action
         }
 
         if display_action:
@@ -107,6 +119,7 @@ class RobotController:
             "response": ai_output.get("response", ""),
             "emotion": emotion,
             "action": action,
+            "movement": action,
             "display_action": display_action,
             "metadata": ai_output.get("metadata", {})
         }
@@ -149,7 +162,7 @@ class RobotController:
             message = f"Performing movement: {action.replace('_', ' ')}!"
             self.serial_mgr.send_command({
                 "type": "cmd",
-                "action": action,
+                "movement": action,
                 "emotion": emotion
             })
 
@@ -195,6 +208,7 @@ class RobotController:
             "message": message,
             "emotion": emotion,
             "action": action,
+            "movement": action,
             "display": display,
             "command": cmd_lower,
             "category": resolved_cat
@@ -214,6 +228,7 @@ class RobotController:
             "state": {
                 "emotion": self.current_emotion,
                 "action": self.current_action,
+                "movement": self.current_action,
                 "display": self.current_display
             }
         }

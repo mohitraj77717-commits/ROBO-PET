@@ -25,6 +25,7 @@ class SerialManager:
         # Virtual state for simulation
         self.virtual_expression = "neutral"
         self.virtual_action = None
+        self.virtual_movement = None
         self.virtual_display = "time"
 
         self.connect()
@@ -112,7 +113,7 @@ class SerialManager:
     def send_command(self, command_payload: Dict[str, Any]) -> bool:
         """
         Send structured JSON command to ESP32 over serial.
-        Format: {"type": "cmd", "emotion": "happy", "action": "dance"}\n
+        Format: {"type": "cmd", "emotion": "happy", "movement": "dance"}\n
         """
         raw_msg = json.dumps(command_payload) + "\n"
 
@@ -132,7 +133,11 @@ class SerialManager:
             logger.info(f"[VIRTUAL HARDWARE SIMULATION]: {raw_msg.strip()}")
             if "emotion" in command_payload:
                 self.virtual_expression = command_payload["emotion"]
-            if "action" in command_payload:
+            if "movement" in command_payload:
+                self.virtual_movement = command_payload["movement"]
+                self.virtual_action = command_payload["movement"]
+            elif "action" in command_payload:
+                self.virtual_movement = command_payload["action"]
                 self.virtual_action = command_payload["action"]
             if "display" in command_payload:
                 self.virtual_display = command_payload["display"]

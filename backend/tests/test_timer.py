@@ -21,10 +21,12 @@ def test_timer_lifecycle():
     assert "Quick Test" in expired_labels
 
 def test_timer_cancel():
-    tm = TimerManager()
+    cancelled = []
+    tm = TimerManager(on_timer_cancel=lambda: cancelled.append(True))
     tm.set_timer(60, "Long Timer")
     assert tm.get_status()["active"] is True
 
     cancel_res = tm.cancel_timer()
     assert cancel_res["success"] is True
     assert tm.get_status()["active"] is False
+    assert len(cancelled) == 1
