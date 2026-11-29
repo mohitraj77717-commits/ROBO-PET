@@ -46,6 +46,3 @@ class Config:
     SERVO_TILT_MIN = int(os.getenv("SERVO_TILT_MIN", 40))
     SERVO_TILT_MAX = int(os.getenv("SERVO_TILT_MAX", 140))
     SERVO_TILT_CENTER = int(os.getenv("SERVO_TILT_CENTER", 90))
-
-    # Battery Telemetry Default
-    SIMULATED_BATTERY = int(os.getenv("SIMULATED_BATTERY", "88"))

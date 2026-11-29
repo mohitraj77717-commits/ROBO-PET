@@ -58,7 +58,7 @@ class RobotAPI {
   /**
    * Check backend and ESP32 status
    * Route: GET /status
-   * Returns: { status: "online"|"offline", esp32_connected: boolean, sensors?: {...}, battery?: number }
+   * Returns: { status: "online"|"offline", esp32_connected: boolean, timer?: {...} }
    */
   async getStatus() {
     if (this.isDemoMode) {
@@ -80,7 +80,6 @@ class RobotAPI {
       return {
         status: data.status || 'online',
         esp32_connected: !!data.esp32_connected,
-        battery: typeof data.battery === 'number' ? data.battery : null,
         timer: data.timer || null
       };
     } catch (err) {
@@ -165,9 +164,6 @@ class RobotAPI {
           esp32Connected: true,
           lastPingTime: new Date()
         });
-        this.state.updateTelemetry({
-          battery: res.battery ?? 92
-        });
       } else {
         const isOnline = res.status === 'online';
         this.state.set({
@@ -175,12 +171,6 @@ class RobotAPI {
           esp32Connected: isOnline && !!res.esp32_connected,
           lastPingTime: new Date()
         });
-
-        if (isOnline) {
-          this.state.updateTelemetry({
-            battery: res.battery !== undefined ? res.battery : null
-          });
-        }
       }
     };
 
@@ -209,7 +199,6 @@ class RobotAPI {
     return {
       status: 'online',
       esp32_connected: true,
-      battery: 92,
       mode: 'demo'
     };
   }
@@ -239,6 +228,7 @@ class RobotAPI {
     await this._mockDelay(300, 600);
     const validEmotions = ['happy', 'sad', 'angry', 'sleepy', 'neutral', 'surprised', 'confused'];
     const validMovements = ['dance', 'nod', 'shake', 'look', 'wave', 'wiggle'];
+    const validDisplay = ['show_date', 'show_time', 'show_temperature', 'show_timer'];
 
     let emotion = 'neutral';
     let action = null;
@@ -251,17 +241,25 @@ class RobotAPI {
       action = commandName;
       emotion = commandName === 'dance' || commandName === 'wave' ? 'happy' : 'neutral';
       message = `Performing movement: ${commandName.replace('_', ' ')}!`;
-    } else if (commandName === 'reset_expression') {
-      emotion = 'neutral';
-      message = 'Expression reset to neutral.';
-    } else if (commandName.startsWith('show_')) {
-      const type = commandName.replace(/^show_/, '');
-      if (type === 'time' || type === 'date' || type === 'datetime') {
-        message = `ESP32 OLED Display updated: ${new Date().toLocaleTimeString()}`;
-        emotion = 'neutral';
-      } else {
-        message = `Displaying ${type} on the robot's OLED screen.`;
+    } else if (validDisplay.includes(commandName)) {
+      if (commandName === 'show_date') {
+        message = `ESP32 OLED Display updated: Current date (${new Date().toLocaleDateString()})`;
+      } else if (commandName === 'show_time') {
+        message = `ESP32 OLED Display updated: Current time (${new Date().toLocaleTimeString()})`;
+      } else if (commandName === 'show_temperature') {
+        message = 'ESP32 OLED Display updated: Real measured temperature.';
+      } else if (commandName === 'show_timer') {
+        message = 'ESP32 OLED Display updated: Countdown timer.';
       }
+      emotion = 'neutral';
+    } else {
+      return {
+        success: false,
+        message: `Unknown or unsupported command: ${commandName}`,
+        emotion: 'confused',
+        action: null,
+        command: commandName
+      };
     }
 
     return {
@@ -424,9 +422,9 @@ class RobotAPI {
     }
     if (text.includes('temp') || text.includes('temperature') || text.includes('weather')) {
       return {
-        response: "I don't have a physical temperature sensor installed in my hardware build! But I can dance, look around, wave, tell jokes, or set a timer for you.",
-        emotion: "confused",
-        action: "shake"
+        response: "Displaying the current real temperature on my OLED screen!",
+        emotion: "neutral",
+        action: "nod"
       };
     }
     if (text.includes('timer')) {

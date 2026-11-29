@@ -8,8 +8,10 @@ from typing import Dict, Any, Optional, Callable
 logger = logging.getLogger("RoboPet.TimerManager")
 
 class TimerManager:
-    def __init__(self, on_timer_expire: Optional[Callable[[str], None]] = None):
+    def __init__(self, on_timer_expire: Optional[Callable[[str], None]] = None,
+                 on_timer_tick: Optional[Callable[[int, int, str], None]] = None):
         self.on_timer_expire = on_timer_expire
+        self.on_timer_tick = on_timer_tick
         self._lock = threading.Lock()
         self.is_active = False
         self.duration = 0
@@ -37,6 +39,12 @@ class TimerManager:
             self._timer_thread.start()
 
         logger.info(f"Timer set for {duration_sec}s ({label})")
+        if self.on_timer_tick:
+            try:
+                self.on_timer_tick(duration_sec, duration_sec, self.label)
+            except Exception as e:
+                logger.error(f"Error in initial timer tick: {e}")
+
         return {
             "success": True,
             "message": f"Timer set for {duration_sec} seconds ({self.label}).",
@@ -69,9 +77,18 @@ class TimerManager:
                 if self._stop_event.is_set():
                     break
                 self.remaining -= 1
+                curr_rem = self.remaining
+                curr_dur = self.duration
+                curr_lbl = self.label
                 if self.remaining <= 0:
                     self.is_active = False
                     break
+
+            if self.on_timer_tick and curr_rem > 0:
+                try:
+                    self.on_timer_tick(curr_rem, curr_dur, curr_lbl)
+                except Exception as e:
+                    logger.error(f"Error in timer tick callback: {e}")
 
         if not self._stop_event.is_set() and self.remaining <= 0:
             logger.info(f"⏱️ Timer expired: {self.label}!")

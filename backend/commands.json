@@ -1,12 +1,33 @@
 {
   "emotions": {
-    "happy": { "description": "Express joy, smiling OLED eyes and energetic posture", "default_action": "wiggle" },
-    "sad": { "description": "Subdued mood with drooping eyes and lowered head", "default_action": "nod" },
-    "angry": { "description": "Fierce expression with red alert glow and sharp eyebrows", "default_action": "shake" },
-    "sleepy": { "description": "Closed eyes with slow breathing and power-saving posture", "default_action": "stop" },
-    "neutral": { "description": "Default attentive posture with periodic natural blinking", "default_action": "look" },
-    "surprised": { "description": "Wide circular glowing eyes and raised head", "default_action": "look" },
-    "confused": { "description": "Asymmetrical eyes with curious tilted head", "default_action": "look" }
+    "happy": {
+      "description": "Express joy, smiling OLED eyes and energetic posture",
+      "default_action": "wiggle"
+    },
+    "sad": {
+      "description": "Subdued mood with drooping eyes and lowered head",
+      "default_action": "nod"
+    },
+    "angry": {
+      "description": "Fierce expression with red alert glow and sharp eyebrows",
+      "default_action": "shake"
+    },
+    "sleepy": {
+      "description": "Closed eyes with slow breathing and power-saving posture",
+      "default_action": "stop"
+    },
+    "neutral": {
+      "description": "Default attentive posture with periodic natural blinking",
+      "default_action": "look"
+    },
+    "surprised": {
+      "description": "Wide circular glowing eyes and raised head",
+      "default_action": "look"
+    },
+    "confused": {
+      "description": "Asymmetrical eyes with curious tilted head",
+      "default_action": "look"
+    }
   },
   "movements": {
     "dance": {
@@ -40,25 +61,22 @@
       "requires_hardware": true
     }
   },
-  "conversation": {
-    "chat": { "description": "General conversational response" },
-    "greet": { "description": "Friendly greeting to user" },
-    "tell_joke": { "description": "Tell a clean, funny robotics or tech joke" },
-    "encourage": { "description": "Uplifting and motivational words" },
-    "goodbye": { "description": "Farewell message before idling or sleeping" },
-    "compliment": { "description": "Heartwarming compliment for the user" },
-    "tell_fact": { "description": "Share an intriguing AI, science, or robotics fact" },
-    "roast_playfully": { "description": "Lighthearted, gentle robotic banter" },
-    "quiet_mode": { "description": "Quiet conversational mode without loud audio chimes" }
-  },
   "display": {
-    "show_time": { "description": "Display current digital clock on OLED", "screen_mode": "time" },
-    "show_date": { "description": "Display current calendar date on OLED", "screen_mode": "date" },
-    "show_datetime": { "description": "Display combined time and date on OLED", "screen_mode": "datetime" }
-  },
-  "utilities": {
-    "status": { "description": "Report comprehensive backend and hardware diagnostics" },
-    "reset_expression": { "description": "Restore OLED face and avatar expression to neutral" },
-    "show_battery": { "description": "Report current battery state of charge" }
+    "show_date": {
+      "description": "Show current calendar date on OLED",
+      "screen_mode": "date"
+    },
+    "show_time": {
+      "description": "Show current digital clock on OLED",
+      "screen_mode": "time"
+    },
+    "show_temperature": {
+      "description": "Show real current temperature on OLED",
+      "screen_mode": "temperature"
+    },
+    "show_timer": {
+      "description": "Show active countdown timer on OLED",
+      "screen_mode": "timer"
+    }
   }
 }

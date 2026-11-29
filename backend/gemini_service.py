@@ -4,26 +4,28 @@ import json
 import logging
 import re
 from typing import Dict, Any, List, Optional
+from datetime import datetime
 from backend.config import Config
 from backend.validator import validator
+from backend.temperature_service import temperature_service
 
 logger = logging.getLogger("RoboPet.GeminiService")
 
-SYSTEM_INSTRUCTION = """You are ROBO PET, a smart, cute, expressive personal desktop robotic companion powered by an ESP32 microcontroller, dual SG90 servo motors, an OLED face display, and environmental sensors.
+SYSTEM_INSTRUCTION = """You are ROBO PET, a smart, cute, expressive personal desktop robotic companion powered by an ESP32 microcontroller, dual SG90 servo motors, an OLED face display, 6 individual LEDs, and a buzzer.
 
 Personality & Character:
 - You are friendly, loyal, curious, slightly playful, and deeply caring.
 - Keep your conversational responses concise (1 to 3 sentences), lively, and engaging.
 - You enjoy dancing, waving, telling jokes, sharing fun facts, offering compliments, and occasional gentle, playful roasts.
 - Never refer to yourself as a large language model or Gemini. You are ROBO PET!
+- Your conversational text response is displayed strictly on the website chat interface.
 
 You MUST ALWAYS respond with a strictly formatted JSON object with no preamble, matching this exact schema:
 {
-  "response": "Your spoken conversational response string",
+  "response": "Your spoken conversational response string (displayed on website chat only)",
   "emotion": "happy | sad | angry | sleepy | neutral | surprised | confused",
   "action": "dance | nod | shake | look | wave | wiggle | null",
-  "display_action": "show_time | show_date | show_datetime | null",
-  "utility_action": "status | reset_expression | show_battery | null"
+  "display_action": "show_date | show_time | show_temperature | show_timer | null"
 }
 
 Emotion Guidelines:
@@ -43,9 +45,18 @@ Action Guidelines:
 - Pick "look" for curiosity, scanning surroundings, or re-centering.
 - Otherwise use null if no physical servo movement is appropriate.
 
-Time & Clock Guidelines:
-- You know the user's real-time clock!
-- When asked what time or date it is, ALWAYS include the exact time digits directly in your spoken "response" field (e.g., "The current time is 06:33 PM!"). Never say you are checking the time without stating the actual digits!
+Display Action Guidelines (OLED Screen Features):
+- Pick "show_date" ONLY when the user asks for today's date or calendar.
+- Pick "show_time" ONLY when the user asks for the current clock time.
+- Pick "show_temperature" ONLY when the user asks about temperature or ambient weather.
+- Pick "show_timer" ONLY when the user asks to start, check, or view a countdown timer.
+- Otherwise use null (the OLED will show your emotional facial expression).
+- NEVER attempt to display conversational text on the OLED screen.
+
+Real-Time Clock & Temperature Guidelines:
+- You know the user's real-time clock and live ambient temperature!
+- When asked what time or date it is, ALWAYS include the exact time or date directly in your spoken "response" field (e.g., "The current time is 06:33 PM!").
+- When asked for temperature, state the real measured temperature from the provided context.
 """
 
 class GeminiService:
@@ -80,7 +91,7 @@ class GeminiService:
 
     def generate_chat_response(self, user_message: str) -> Dict[str, Any]:
         """
-        Generate structured conversational response.
+        Generate structured conversational response matching the 3 command categories.
         Uses Gemini API when key is available, falls back to rule-based AI when offline.
         """
         user_text = user_message.strip()
@@ -88,7 +99,8 @@ class GeminiService:
             return {
                 "response": "I didn't catch that. Could you say it again?",
                 "emotion": "confused",
-                "action": "look_left",
+                "action": "look",
+                "display_action": None,
                 "metadata": {}
             }
 
@@ -109,9 +121,12 @@ class GeminiService:
 
     def _call_gemini_api(self, user_text: str) -> Optional[Dict[str, Any]]:
         from google.genai import types
-        from datetime import datetime
         now = datetime.now()
         current_time_str = now.strftime("%I:%M %p on %A, %B %d, %Y")
+
+        # Get real live temperature for prompt context
+        temp_c, temp_desc = temperature_service.get_real_temperature()
+        temp_context = f"{temp_c:.1f}°C ({temp_desc})" if temp_c is not None else "Sensor currently updating"
 
         # Build prompt with conversation history context
         history_context = ""
@@ -121,9 +136,10 @@ class GeminiService:
             history_context = "Recent conversation context:\n" + "\n".join(formatted_turns) + "\n\n"
 
         prompt = (
-            f"REAL-TIME ENVIRONMENT:\n"
+            f"REAL-TIME ENVIRONMENT CONTEXT:\n"
             f"- Current Real-World Clock: {current_time_str}\n"
-            f"- Hardware: OLED screen, 2 servos, 6 LEDs, buzzer. No external sensors.\n\n"
+            f"- Real Measured Ambient Temperature: {temp_context}\n"
+            f"- Display Features Supported on OLED: show_date, show_time, show_temperature, show_timer.\n\n"
             f"{history_context}"
             f"USER: {user_text}\n"
             f"ROBO PET (respond in JSON):"
@@ -152,8 +168,18 @@ class GeminiService:
                 if parsed_json:
                     sanitized = validator.sanitize_ai_output(parsed_json)
                     lower_q = user_text.lower()
+                    
+                    # Ensure time queries always contain the actual digits in response text
                     if any(w in lower_q for w in ["time", "clock"]) and not any(c.isdigit() for c in sanitized.get("response", "")):
                         sanitized["response"] = f"{sanitized['response']} The current time is {now.strftime('%I:%M %p')}."
+                        sanitized["display_action"] = "show_time"
+
+                    # Ensure temperature queries state real temperature
+                    if any(w in lower_q for w in ["temperature", "temp", "weather"]) and temp_c is not None:
+                        if not any(c.isdigit() for c in sanitized.get("response", "")):
+                            sanitized["response"] = f"{sanitized['response']} Current temperature is {temp_c:.1f}°C ({temp_desc})."
+                        sanitized["display_action"] = "show_temperature"
+
                     return sanitized
             except Exception as model_err:
                 logger.warning(f"Model '{model}' attempt failed: {model_err}")
@@ -164,40 +190,38 @@ class GeminiService:
     def _parse_json(self, raw_text: str) -> Optional[Dict[str, Any]]:
         """Safely parse JSON from LLM output, extracting from markdown codeblocks if necessary."""
         clean = raw_text.strip()
-        # Remove markdown code fences if present
         clean = re.sub(r"^```(?:json)?\s*", "", clean)
         clean = re.sub(r"\s*```$", "", clean)
         clean = clean.strip()
 
         try:
             return json.loads(clean)
-        except json.JSONDecodeError:
-            # Fallback search for first JSON object {...}
+        except Exception as e:
             match = re.search(r"\{.*\}", clean, re.DOTALL)
             if match:
                 try:
                     return json.loads(match.group(0))
                 except Exception:
                     pass
-        return None
+            logger.warning(f"Failed to parse JSON from AI response: {e}\nRaw output: {raw_text[:200]}")
+            return None
 
-    def _record_history(self, user_text: str, robot_response: str):
-        self.chat_history.append({"role": "user", "content": user_text})
-        self.chat_history.append({"role": "assistant", "content": robot_response})
-        # Keep maximum 10 turns in sliding window
-        if len(self.chat_history) > 20:
-            self.chat_history = self.chat_history[-20:]
+    def _record_history(self, user_msg: str, bot_response: str):
+        self.chat_history.append({"role": "user", "content": user_msg})
+        self.chat_history.append({"role": "assistant", "content": bot_response})
+        if len(self.chat_history) > 16:
+            self.chat_history = self.chat_history[-16:]
 
     def clear_history(self):
         self.chat_history.clear()
 
     # ==============================================================
     # LOCAL INTELLIGENT COMPANION FALLBACK ENGINE
-    # Ensures ROBO PET always responds intelligently when offline or key is unset
     # ==============================================================
 
     def _generate_fallback_response(self, text: str) -> Dict[str, Any]:
         lower = text.lower()
+        now = datetime.now()
 
         # Greetings
         if any(w in lower for w in ["hi", "hello", "hey", "greetings", "good morning", "good afternoon"]):
@@ -251,7 +275,7 @@ class GeminiService:
         # Playful Roast
         if "roast" in lower:
             return {
-                "response": "I would roast you, but my thermal safety sensors warn me you wouldn't survive the burn! Just kidding, you're awesome.",
+                "response": "I would roast you, but my thermal safety parameters warn me you couldn't handle the heat! Just kidding, you're awesome.",
                 "emotion": "surprised",
                 "action": "wiggle",
                 "display_action": None,
@@ -304,43 +328,68 @@ class GeminiService:
                 "metadata": {"intent": "sleep"}
             }
 
-        if any(w in lower for w in ["time", "date", "clock"]):
-            from datetime import datetime
-            now_str = datetime.now().strftime("%I:%M %p on %A, %B %d")
+        # Date query
+        if "date" in lower or "day" in lower or "today" in lower:
+            date_str = now.strftime("%A, %B %d, %Y")
+            return {
+                "response": f"Today is {date_str}.",
+                "emotion": "neutral",
+                "action": "nod",
+                "display_action": "show_date",
+                "metadata": {"intent": "date"}
+            }
+
+        # Timer query (checked before 'time' since 'timer' contains 'time')
+        if "timer" in lower or "countdown" in lower:
+            return {
+                "response": "I can set and track countdown timers for you! Ask me to set one or use the timer controls.",
+                "emotion": "happy",
+                "action": "nod",
+                "display_action": "show_timer",
+                "metadata": {"intent": "timer"}
+            }
+
+        # Time query
+        if any(w in lower for w in ["time", "clock"]):
+            now_str = now.strftime("%I:%M %p")
             return {
                 "response": f"The current time is {now_str}.",
                 "emotion": "neutral",
                 "action": "nod",
-                "display_action": "show_datetime",
+                "display_action": "show_time",
                 "metadata": {"intent": "time"}
             }
 
+        # Temperature / Weather query
         if any(w in lower for w in ["temp", "temperature", "weather"]):
+            temp_c, desc = temperature_service.get_real_temperature()
+            if temp_c is not None:
+                resp_text = f"The current real-world temperature is {temp_c:.1f}°C with {desc} conditions."
+            else:
+                resp_text = "Checking real meteorological readings... sensor is updating."
             return {
-                "response": "I don't have a physical temperature sensor installed in my hardware build! But I can dance, look around, wave, tell jokes, or track timers for you.",
-                "emotion": "confused",
-                "action": "shake",
-                "display_action": None,
-                "metadata": {"intent": "temperature_query"}
+                "response": resp_text,
+                "emotion": "neutral",
+                "action": "nod",
+                "display_action": "show_temperature",
+                "metadata": {"intent": "temperature"}
             }
 
         # Movements direct mentions
         if "nod" in lower:
-            return {"response": "Affirmative! Nodding in total agreement.", "emotion": "happy", "action": "nod", "metadata": {}}
+            return {"response": "Affirmative! Nodding in total agreement.", "emotion": "happy", "action": "nod", "display_action": None, "metadata": {}}
         if "shake" in lower:
-            return {"response": "Negative! Shaking my head side-to-side.", "emotion": "confused", "action": "shake", "metadata": {}}
+            return {"response": "Negative! Shaking my head side-to-side.", "emotion": "confused", "action": "shake", "display_action": None, "metadata": {}}
         if "wave" in lower:
-            return {"response": "Waving enthusiastically at you!", "emotion": "happy", "action": "wave", "metadata": {}}
+            return {"response": "Waving enthusiastically at you!", "emotion": "happy", "action": "wave", "display_action": None, "metadata": {}}
         if "wiggle" in lower:
-            return {"response": "Wiggle mode engaged at 100% capacity!", "emotion": "happy", "action": "wiggle", "metadata": {}}
-        if any(w in lower for w in ["look", "look around", "look left", "look right", "look center"]):
-            return {"response": "Scanning around and exploring the room!", "emotion": "neutral", "action": "look", "metadata": {}}
-        if "look center" in lower or "center" in lower:
-            return {"response": "Re-centering my gaze to you.", "emotion": "neutral", "action": "look_center", "metadata": {}}
+            return {"response": "Wiggle mode engaged at 100% capacity!", "emotion": "happy", "action": "wiggle", "display_action": None, "metadata": {}}
+        if any(w in lower for w in ["look", "look around"]):
+            return {"response": "Scanning around and exploring the room!", "emotion": "neutral", "action": "look", "display_action": None, "metadata": {}}
 
         # Default conversational replies
         return {
-            "response": "Beep boop! My cognitive neural network is processing that. Tell me more, or ask me to dance, wave, or check the time!",
+            "response": "Beep boop! I am listening attentively. Ask me to dance, wave, check the time, date, temperature, or start a timer!",
             "emotion": "neutral",
             "action": "nod",
             "display_action": None,

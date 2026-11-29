@@ -25,6 +25,7 @@ class SerialManager:
         # Virtual state for simulation
         self.virtual_expression = "neutral"
         self.virtual_action = None
+        self.virtual_display = "time"
 
         self.connect()
 
@@ -133,6 +134,8 @@ class SerialManager:
                 self.virtual_expression = command_payload["emotion"]
             if "action" in command_payload:
                 self.virtual_action = command_payload["action"]
+            if "display" in command_payload:
+                self.virtual_display = command_payload["display"]
             return True
 
         return False

@@ -63,7 +63,6 @@ class RobotState {
 
       // Hardware Telemetry & Timers
       telemetry: {
-        battery: 88,       // percentage
         timerActive: false,
         timerRemaining: 0,
         timerLabel: '',

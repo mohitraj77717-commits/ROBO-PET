@@ -104,7 +104,7 @@ def create_app() -> Flask:
     def handle_status():
         """
         GET /status
-        Returns: { "status": "online"|"offline", "esp32_connected": bool, "sensors": {...}, "battery": int, "timer": {...} }
+        Returns: { "status": "online"|"offline", "esp32_connected": bool, "hardware_mode": str, "state": {...}, "timer": {...} }
         """
         try:
             status_data = robot_controller.get_full_status()

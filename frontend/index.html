@@ -94,10 +94,6 @@
           <div id="info-date-val" class="telemetry-val">---</div>
         </div>
         <div class="telemetry-row">
-          <div class="telemetry-label">🔋 Battery Level</div>
-          <div id="info-battery-val" class="telemetry-val">88%</div>
-        </div>
-        <div class="telemetry-row">
           <div class="telemetry-label">🔌 ESP32 Link</div>
           <div id="info-esp32-status" class="telemetry-val">
             <span class="status-chip success">ESP32 Linked</span>
@@ -282,9 +278,7 @@
           <button class="cap-tab-btn active" data-category="all">All</button>
           <button class="cap-tab-btn" data-category="emotions">Emotions</button>
           <button class="cap-tab-btn" data-category="movements">Movements</button>
-          <button class="cap-tab-btn" data-category="conversation">Conversation</button>
           <button class="cap-tab-btn" data-category="display">Display</button>
-          <button class="cap-tab-btn" data-category="utilities">Utilities</button>
         </div>
 
         <!-- Capability Cards Grid -->
@@ -345,62 +339,22 @@
             <p class="cap-desc">Playful rapid oscillation at cute capacity.</p>
           </div>
 
-          <!-- CONVERSATION -->
-          <div class="capability-card" data-category="conversation" data-command="greet">
-            <div class="cap-header-line"><span class="cap-name">👋 Greet</span><span class="cap-category-badge">Chat</span></div>
-            <p class="cap-desc">Introduce ROBO PET with a friendly greeting.</p>
-          </div>
-          <div class="capability-card" data-category="conversation" data-command="tell_joke">
-            <div class="cap-header-line"><span class="cap-name">😂 Tell Joke</span><span class="cap-category-badge">Chat</span></div>
-            <p class="cap-desc">Share a clean, amusing robotics joke.</p>
-          </div>
-          <div class="capability-card" data-category="conversation" data-command="encourage">
-            <div class="cap-header-line"><span class="cap-name">✨ Encourage</span><span class="cap-category-badge">Chat</span></div>
-            <p class="cap-desc">Uplifting positive companion reinforcement.</p>
-          </div>
-          <div class="capability-card" data-category="conversation" data-command="compliment">
-            <div class="cap-header-line"><span class="cap-name">💝 Compliment</span><span class="cap-category-badge">Chat</span></div>
-            <p class="cap-desc">Pay a sincere robotic compliment.</p>
-          </div>
-          <div class="capability-card" data-category="conversation" data-command="tell_fact">
-            <div class="cap-header-line"><span class="cap-name">🧠 Tell Fact</span><span class="cap-category-badge">Chat</span></div>
-            <p class="cap-desc">Interesting trivia about robotics and AI.</p>
-          </div>
-          <div class="capability-card" data-category="conversation" data-command="roast_playfully">
-            <div class="cap-header-line"><span class="cap-name">🔥 Playful Roast</span><span class="cap-category-badge">Chat</span></div>
-            <p class="cap-desc">Lighthearted robotic banter.</p>
-          </div>
-          <div class="capability-card" data-category="conversation" data-command="quiet_mode">
-            <div class="cap-header-line"><span class="cap-name">🤫 Quiet Mode</span><span class="cap-category-badge">Chat</span></div>
-            <p class="cap-desc">Mutes robotic speech synthesis.</p>
-          </div>
-
           <!-- DISPLAY -->
-          <div class="capability-card" data-category="display" data-command="show_time">
-            <div class="cap-header-line"><span class="cap-name">🕒 Show Time</span><span class="cap-category-badge">Display</span></div>
-            <p class="cap-desc">Draw current clock on ESP32 OLED.</p>
-          </div>
           <div class="capability-card" data-category="display" data-command="show_date">
             <div class="cap-header-line"><span class="cap-name">📅 Show Date</span><span class="cap-category-badge">Display</span></div>
-            <p class="cap-desc">Display calendar date on physical screen.</p>
+            <p class="cap-desc">Display current calendar date on OLED screen.</p>
           </div>
-          <div class="capability-card" data-category="display" data-command="show_datetime">
-            <div class="cap-header-line"><span class="cap-name">📅🕒 Date & Time</span><span class="cap-category-badge">Display</span></div>
-            <p class="cap-desc">Display combined time and date on OLED.</p>
+          <div class="capability-card" data-category="display" data-command="show_time">
+            <div class="cap-header-line"><span class="cap-name">🕒 Show Time</span><span class="cap-category-badge">Display</span></div>
+            <p class="cap-desc">Draw current digital clock on ESP32 OLED.</p>
           </div>
-
-          <!-- UTILITIES -->
-          <div class="capability-card" data-category="utilities" data-command="reset_expression">
-            <div class="cap-header-line"><span class="cap-name">🔄 Reset Expression</span><span class="cap-category-badge">Utility</span></div>
-            <p class="cap-desc">Restore avatar to neutral baseline.</p>
+          <div class="capability-card" data-category="display" data-command="show_temperature">
+            <div class="cap-header-line"><span class="cap-name">🌡️ Temperature</span><span class="cap-category-badge">Display</span></div>
+            <p class="cap-desc">Show real measured temperature on OLED screen.</p>
           </div>
-          <div class="capability-card" data-category="utilities" data-command="show_battery">
-            <div class="cap-header-line"><span class="cap-name">🔋 Show Battery</span><span class="cap-category-badge">Utility</span></div>
-            <p class="cap-desc">Check robot battery percentage.</p>
-          </div>
-          <div class="capability-card" data-category="utilities" data-command="status">
-            <div class="cap-header-line"><span class="cap-name">📋 Status Check</span><span class="cap-category-badge">Utility</span></div>
-            <p class="cap-desc">Full diagnostics report of robot subsystems.</p>
+          <div class="capability-card" data-category="display" data-command="show_timer">
+            <div class="cap-header-line"><span class="cap-name">⏱️ Countdown Timer</span><span class="cap-category-badge">Display</span></div>
+            <p class="cap-desc">Show active countdown timer and progress on OLED.</p>
           </div>
         </div>
       </div>

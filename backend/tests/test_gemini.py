@@ -23,6 +23,26 @@ def test_fallback_look():
     assert res["action"] == "look"
     assert res["emotion"] == "neutral"
 
+def test_fallback_display_time():
+    res = gemini_service.generate_chat_response("What is the time right now?")
+    assert res["display_action"] == "show_time"
+    assert res["emotion"] == "neutral"
+    assert res["action"] == "nod"
+
+def test_fallback_display_date():
+    res = gemini_service.generate_chat_response("What is today's date?")
+    assert res["display_action"] == "show_date"
+    assert res["emotion"] == "neutral"
+
+def test_fallback_display_temperature():
+    res = gemini_service.generate_chat_response("What is the temperature outside?")
+    assert res["display_action"] == "show_temperature"
+    assert res["emotion"] == "neutral"
+
+def test_fallback_display_timer():
+    res = gemini_service.generate_chat_response("Start a timer for 10 seconds")
+    assert res["display_action"] == "show_timer"
+
 def test_chat_history_recording():
     gemini_service.clear_history()
     gemini_service.generate_chat_response("Hi there!")

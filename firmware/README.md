@@ -107,4 +107,8 @@ Incoming commands from the Python backend are newline-delimited JSON objects:
 {"type": "cmd", "emotion": "confused", "action": "shake"}
 {"type": "cmd", "emotion": "happy", "action": "wave"}
 {"type": "cmd", "emotion": "happy", "action": "wiggle"}
+{"type": "cmd", "display": "show_time", "value": "12:30 PM"}
+{"type": "cmd", "display": "show_date", "value": "Sun, Nov 29, 2026"}
+{"type": "cmd", "display": "show_temperature", "value": "23.0 C", "desc": "Sunny"}
+{"type": "cmd", "display": "show_timer", "remaining": 30, "total": 30}
 ```

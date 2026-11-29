@@ -129,7 +129,6 @@ function setupInfoPanel(state, api) {
   const infoPanel = document.getElementById('info-panel');
   const infoCloseBtn = document.getElementById('btn-info-close');
 
-  const batteryVal = document.getElementById('info-battery-val');
   const esp32Status = document.getElementById('info-esp32-status');
   const timerVal = document.getElementById('info-timer-val');
 
@@ -151,17 +150,6 @@ function setupInfoPanel(state, api) {
   state.subscribe(['telemetry', 'esp32Connected', 'connectionStatus', 'demoMode'], () => {
     const tele = state.get('telemetry');
     const esp32 = state.get('esp32Connected');
-
-    // Battery
-    if (batteryVal) {
-      if (tele.battery !== null) {
-        batteryVal.textContent = `${tele.battery}%`;
-        batteryVal.classList.remove('val-unavailable');
-      } else {
-        batteryVal.textContent = '--%';
-        batteryVal.classList.add('val-unavailable');
-      }
-    }
 
     // ESP32 Status
     if (esp32Status) {

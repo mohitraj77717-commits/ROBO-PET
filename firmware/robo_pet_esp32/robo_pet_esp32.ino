@@ -14,10 +14,17 @@
  *       * Green 1: GPIO 32 | Green 2: GPIO 33
  *   - Piezo Buzzer: GPIO 23
  *
- * Serial Communication: 115200 Baud, JSON protocol:
- *   {"type": "cmd", "emotion": "happy", "action": "dance"}
+ * Command Architecture:
+ *   1. Emotions:  happy, sad, angry, sleepy, neutral, surprised, confused
+ *   2. Movements: dance, nod, shake, look, wave, wiggle
+ *   3. Display:   show_date, show_time, show_temperature, show_timer
  *
- * (No sensors in final hardware. All sensor code removed).
+ * Serial Protocol: 115200 Baud, JSON:
+ *   {"type": "cmd", "emotion": "happy", "action": "dance"}
+ *   {"type": "cmd", "display": "show_time", "value": "12:30 PM"}
+ *   {"type": "cmd", "display": "show_date", "value": "Sun, Nov 29, 2026"}
+ *   {"type": "cmd", "display": "show_temperature", "value": "23.0 C", "desc": "Sunny"}
+ *   {"type": "cmd", "display": "show_timer", "remaining": 30, "total": 30}
  * =========================================================================
  */
 
@@ -80,6 +87,13 @@ String currentAction = "none";
 bool isActionActive = false;
 unsigned long actionStartTime = 0;
 
+// Display State
+String currentDisplayMode = "face"; // "face", "date", "time", "temperature", "timer"
+bool isTimerActive = false;
+int timerRemainingSec = 0;
+int timerTotalSec = 0;
+unsigned long lastTimerSecondTick = 0;
+
 // LED Blink & Pattern Timers
 unsigned long lastLedUpdate = 0;
 bool ledStateToggle = false;
@@ -87,7 +101,7 @@ bool ledStateToggle = false;
 // ==========================================
 // FUNCTION PROTOTYPES
 // ==========================================
-// OLED Expression Functions
+// 1. OLED Expression Functions (7 Emotions)
 void showHappyFace();
 void showSadFace();
 void showAngryFace();
@@ -96,7 +110,13 @@ void showNeutralFace();
 void showSurprisedFace();
 void showConfusedFace();
 
-// Movement Functions
+// 2. OLED Display Feature Screens (4 Features Only)
+void showDateScreen(const char* dateStr);
+void showTimeScreen(const char* timeStr);
+void showTemperatureScreen(const char* tempStr, const char* descStr);
+void showTimerScreen(int remainingSec, int totalSec);
+
+// 3. Movement Functions
 void performDance();
 void performNod();
 void performShake();
@@ -104,11 +124,11 @@ void performLook();
 void performWave();
 void performWiggle();
 
-// LED Functions
+// 4. LED Functions
 void setAllLEDs(bool r1, bool r2, bool b1, bool b2, bool g1, bool g2);
 void updateLEDs();
 
-// Buzzer Sound Functions
+// 5. Buzzer Sound Functions
 void playChirp(int freq, int durationMs);
 void playHappySound();
 void playSadSound();
@@ -117,7 +137,7 @@ void playSurpriseAlert();
 void playConfusedSound();
 void playDanceSequence();
 
-// Coordination Helpers
+// 6. Coordination Helpers
 void setEmotion(const String& em);
 void startMovement(const String& act);
 void setServoAngles(int pan, int tilt);
@@ -164,6 +184,7 @@ void setup() {
     display.clearDisplay();
     display.setTextColor(SSD1306_WHITE);
     showNeutralFace();
+    currentDisplayMode = "face";
   }
 
   // Initial LED pattern: neutral (green steady)
@@ -202,7 +223,28 @@ void loop() {
     else if (currentAction == "wiggle") performWiggle();
   }
 
-  // 4. Update LED pattern based on current emotion
+  // 4. Service active countdown timer on OLED
+  if (isTimerActive && currentDisplayMode == "timer") {
+    unsigned long nowMs = millis();
+    if (nowMs - lastTimerSecondTick >= 1000) {
+      lastTimerSecondTick = nowMs;
+      if (timerRemainingSec > 0) {
+        timerRemainingSec--;
+        showTimerScreen(timerRemainingSec, timerTotalSec);
+
+        // When countdown reaches 0: Alert!
+        if (timerRemainingSec <= 0) {
+          isTimerActive = false;
+          playSurpriseAlert();
+          showSurprisedFace();
+          currentDisplayMode = "face";
+          startMovement("wiggle");
+        }
+      }
+    }
+  }
+
+  // 5. Update LED pattern based on current emotion
   updateLEDs();
 }
 
@@ -216,15 +258,65 @@ void handleSerialCommand(const String& jsonStr) {
     return; // Ignore malformed serial lines
   }
 
-  // 1. Extract emotion if present
+  // A. Check Display commands (ONLY 4 features)
+  if (doc.containsKey("display")) {
+    const char* disp = doc["display"];
+    if (disp && strlen(disp) > 0) {
+      String dMode = String(disp);
+
+      if (dMode == "show_date" || dMode == "date") {
+        currentDisplayMode = "date";
+        isTimerActive = false;
+        const char* val = doc["value"] | "Nov 29, 2026";
+        showDateScreen(val);
+
+      } else if (dMode == "show_time" || dMode == "time") {
+        currentDisplayMode = "time";
+        isTimerActive = false;
+        const char* val = doc["value"] | "12:00 PM";
+        showTimeScreen(val);
+
+      } else if (dMode == "show_temperature" || dMode == "temperature" || dMode == "temp") {
+        currentDisplayMode = "temperature";
+        isTimerActive = false;
+        const char* val = doc["value"] | "";
+        const char* desc = doc["desc"] | "";
+        showTemperatureScreen(val, desc);
+
+      } else if (dMode == "show_timer" || dMode == "timer") {
+        currentDisplayMode = "timer";
+        int rem = doc["remaining"] | 0;
+        int tot = doc["total"] | rem;
+        bool cancelled = doc["cancelled"] | false;
+
+        if (cancelled || rem <= 0) {
+          isTimerActive = false;
+          timerRemainingSec = 0;
+          showTimerScreen(0, tot);
+        } else {
+          isTimerActive = true;
+          timerRemainingSec = rem;
+          timerTotalSec = (tot > 0) ? tot : rem;
+          lastTimerSecondTick = millis();
+          showTimerScreen(timerRemainingSec, timerTotalSec);
+        }
+      }
+    }
+  }
+
+  // B. Extract emotion if present (updates face when not in active timer countdown)
   if (doc.containsKey("emotion")) {
     const char* em = doc["emotion"];
     if (em && strlen(em) > 0) {
+      // If no explicit display mode was given, switch display back to facial expression
+      if (!doc.containsKey("display") && !isTimerActive) {
+        currentDisplayMode = "face";
+      }
       setEmotion(String(em));
     }
   }
 
-  // 2. Extract action/movement if present
+  // C. Extract action/movement if present
   if (doc.containsKey("action")) {
     const char* act = doc["action"];
     if (act && strlen(act) > 0 && strcmp(act, "null") != 0 && strcmp(act, "none") != 0) {
@@ -232,9 +324,11 @@ void handleSerialCommand(const String& jsonStr) {
     }
   }
 
-  // 3. Handle alert event (e.g. timer expired)
+  // D. Handle alert event (e.g. timer expired from backend)
   const char* type = doc["type"] | "cmd";
   if (strcmp(type, "alert") == 0) {
+    isTimerActive = false;
+    currentDisplayMode = "face";
     playSurpriseAlert();
     showSurprisedFace();
     startMovement("wiggle");
@@ -245,6 +339,8 @@ void handleSerialCommand(const String& jsonStr) {
   Serial.print(currentEmotion);
   Serial.print("\",\"action\":\"");
   Serial.print(currentAction);
+  Serial.print("\",\"display\":\"");
+  Serial.print(currentDisplayMode);
   Serial.println("\"}");
 }
 
@@ -254,30 +350,32 @@ void handleSerialCommand(const String& jsonStr) {
 void setEmotion(const String& em) {
   currentEmotion = em;
 
-  if (em == "happy") {
-    showHappyFace();
-    playHappySound();
-  } else if (em == "sad") {
-    showSadFace();
-    playSadSound();
-  } else if (em == "angry") {
-    showAngryFace();
-    playAngrySound();
-  } else if (em == "sleepy") {
-    showSleepyFace();
-  } else if (em == "surprised") {
-    showSurprisedFace();
-    playSurpriseAlert();
-  } else if (em == "confused") {
-    showConfusedFace();
-    playConfusedSound();
-  } else {
-    showNeutralFace();
+  if (currentDisplayMode == "face") {
+    if (em == "happy") {
+      showHappyFace();
+      playHappySound();
+    } else if (em == "sad") {
+      showSadFace();
+      playSadSound();
+    } else if (em == "angry") {
+      showAngryFace();
+      playAngrySound();
+    } else if (em == "sleepy") {
+      showSleepyFace();
+    } else if (em == "surprised") {
+      showSurprisedFace();
+      playSurpriseAlert();
+    } else if (em == "confused") {
+      showConfusedFace();
+      playConfusedSound();
+    } else {
+      showNeutralFace();
+    }
   }
 }
 
 // ==========================================
-// A. OLED EXPRESSION FUNCTIONS (7 EMOTIONS)
+// 1. OLED EXPRESSION FUNCTIONS (7 EMOTIONS)
 // ==========================================
 void showHappyFace() {
   display.clearDisplay();
@@ -389,7 +487,94 @@ void showConfusedFace() {
 }
 
 // ==========================================
-// B. LED BEHAVIOUR & PATTERNS
+// 2. OLED DISPLAY FEATURE SCREENS (4 ONLY)
+// ==========================================
+// A. Show Date Screen
+void showDateScreen(const char* dateStr) {
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setCursor(26, 6);
+  display.print("CALENDAR DATE");
+  display.drawFastHLine(10, 18, 108, SSD1306_WHITE);
+
+  display.setTextSize(1);
+  display.setCursor(14, 34);
+  display.print(dateStr);
+  display.display();
+}
+
+// B. Show Time Screen
+void showTimeScreen(const char* timeStr) {
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setCursor(28, 6);
+  display.print("CURRENT TIME");
+  display.drawFastHLine(10, 18, 108, SSD1306_WHITE);
+
+  display.setTextSize(2);
+  display.setCursor(18, 32);
+  display.print(timeStr);
+  display.display();
+}
+
+// C. Show Temperature Screen
+void showTemperatureScreen(const char* tempStr, const char* descStr) {
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setCursor(28, 6);
+  display.print("TEMPERATURE");
+  display.drawFastHLine(10, 18, 108, SSD1306_WHITE);
+
+  display.setTextSize(2);
+  display.setCursor(20, 26);
+  if (tempStr && strlen(tempStr) > 0) {
+    display.print(tempStr);
+  } else {
+    #if defined(ESP32)
+    float chipTemp = temperatureRead();
+    display.print(chipTemp, 1);
+    display.print(" C");
+    #else
+    display.print("N/A");
+    #endif
+  }
+
+  if (descStr && strlen(descStr) > 0) {
+    display.setTextSize(1);
+    display.setCursor(20, 48);
+    display.print(descStr);
+  }
+  display.display();
+}
+
+// D. Show Timer Screen (Real-time countdown display)
+void showTimerScreen(int remainingSec, int totalSec) {
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setCursor(22, 6);
+  display.print("COUNTDOWN TIMER");
+  display.drawFastHLine(10, 18, 108, SSD1306_WHITE);
+
+  int mins = remainingSec / 60;
+  int secs = remainingSec % 60;
+  char buf[12];
+  snprintf(buf, sizeof(buf), "%02d:%02d", mins, secs);
+
+  display.setTextSize(2);
+  display.setCursor(34, 26);
+  display.print(buf);
+
+  // Progress Bar
+  if (totalSec > 0) {
+    display.drawRect(14, 48, 100, 8, SSD1306_WHITE);
+    int fillW = map(constrain(remainingSec, 0, totalSec), 0, totalSec, 0, 96);
+    display.fillRect(16, 50, fillW, 4, SSD1306_WHITE);
+  }
+  display.display();
+}
+
+// ==========================================
+// 3. LED BEHAVIOUR & PATTERNS
 // ==========================================
 void setAllLEDs(bool r1, bool r2, bool b1, bool b2, bool g1, bool g2) {
   digitalWrite(PIN_LED_RED1, r1 ? HIGH : LOW);
@@ -404,11 +589,9 @@ void updateLEDs() {
   unsigned long now = millis();
 
   if (currentEmotion == "happy") {
-    // Green LEDs steady ON
     setAllLEDs(false, false, false, false, true, true);
 
   } else if (currentEmotion == "sad") {
-    // Blue LEDs slow blinking (period 1000ms: 500ms ON, 500ms OFF)
     if (now - lastLedUpdate >= 500) {
       lastLedUpdate = now;
       ledStateToggle = !ledStateToggle;
@@ -416,7 +599,6 @@ void updateLEDs() {
     }
 
   } else if (currentEmotion == "angry") {
-    // Red LEDs rapid blinking (period 240ms: 120ms ON, 120ms OFF)
     if (now - lastLedUpdate >= 120) {
       lastLedUpdate = now;
       ledStateToggle = !ledStateToggle;
@@ -424,7 +606,6 @@ void updateLEDs() {
     }
 
   } else if (currentEmotion == "sleepy") {
-    // Blue LEDs slow subtle alternate pattern (period 1200ms)
     if (now - lastLedUpdate >= 600) {
       lastLedUpdate = now;
       ledStateToggle = !ledStateToggle;
@@ -432,11 +613,9 @@ void updateLEDs() {
     }
 
   } else if (currentEmotion == "surprised") {
-    // Red and Green combination
     setAllLEDs(true, true, false, false, true, true);
 
   } else if (currentEmotion == "confused") {
-    // Blue and Green combination
     setAllLEDs(false, false, true, true, true, true);
 
   } else {
@@ -446,7 +625,7 @@ void updateLEDs() {
 }
 
 // ==========================================
-// C. BUZZER SOUND SEQUENCES
+// 4. BUZZER SOUND SEQUENCES
 // ==========================================
 void playChirp(int freq, int durationMs) {
   tone(PIN_BUZZER, freq, durationMs);
@@ -495,7 +674,7 @@ void playDanceSequence() {
 }
 
 // ==========================================
-// D. SERVO MOTOR MOVEMENTS (6 ACTIONS)
+// 5. SERVO MOTOR MOVEMENTS (6 ACTIONS)
 // ==========================================
 void setServoAngles(int pan, int tilt) {
   targetPan = constrain(pan, PAN_MIN, PAN_MAX);
@@ -519,7 +698,6 @@ void updateServoEasing() {
 }
 
 void startMovement(const String& act) {
-  // A new movement safely interrupts or replaces an ongoing movement
   currentAction = act;
   actionStartTime = millis();
   isActionActive = true;
@@ -576,15 +754,15 @@ void performShake() {
   setServoAngles(PAN_CENTER + panOffset, TILT_CENTER);
 }
 
-// 4. Look Routine (Curious look left, then right, then center)
+// 4. Look Routine
 void performLook() {
   unsigned long elapsed = millis() - actionStartTime;
   if (elapsed < 800) {
-    setServoAngles(PAN_CENTER + 35, TILT_CENTER - 10); // Look left/up
+    setServoAngles(PAN_CENTER + 35, TILT_CENTER - 10);
   } else if (elapsed < 1600) {
-    setServoAngles(PAN_CENTER - 35, TILT_CENTER + 10); // Look right/down
+    setServoAngles(PAN_CENTER - 35, TILT_CENTER + 10);
   } else if (elapsed < 2200) {
-    setServoAngles(PAN_CENTER, TILT_CENTER);           // Center
+    setServoAngles(PAN_CENTER, TILT_CENTER);
   } else {
     isActionActive = false;
     currentAction = "none";

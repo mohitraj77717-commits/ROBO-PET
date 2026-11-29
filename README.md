@@ -28,7 +28,7 @@ ROBO PET is a physical robotic companion controlled via a responsive web interfa
 │   • Runs identically on Laptop & Mobile (Auto-detected LAN host)       │
 │   • 2D Animated Avatar (7 Emotions & 6 Physical Movements)             │
 │   • Conversational Chat Interface & Speech STT / TTS                   │
-│   • Real-Time Battery, State & Countdown Timer Monitoring              │
+│   • Real-Time State & Countdown Timer Monitoring                       │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ HTTP JSON API (Port 5000)
                                     ▼
@@ -206,7 +206,6 @@ The Arduino C++ firmware (`firmware/robo_pet_esp32/robo_pet_esp32.ino`) implemen
     "status": "online",
     "esp32_connected": true,
     "hardware_mode": "physical",
-    "battery": 88,
     "timer": {
       "active": false,
       "remaining": 0,
@@ -261,16 +260,16 @@ The project maintains a 100% passing test suite across all subsystems:
 python -m pytest backend/tests
 ```
 
-**Results**: `21 passed` (test coverage across validator, Gemini fallback & prompt generation, countdown timer manager, and Flask API endpoints).
+**Results**: `29 passed` (test coverage across validator, Gemini prompt generation & intelligent fallback, real temperature integration, countdown timer manager, and Flask API endpoints).
 
 ---
 
 ## 📋 Command Registry
 
+Strict 3-category command architecture enforced by `commands.json`, `validator.py`, and ESP32 firmware:
+
 | Category | Registered Allowed Commands | Description |
 |---|---|---|
-| **Emotions** | `happy`, `sad`, `angry`, `sleepy`, `neutral`, `surprised`, `confused` | Updates OLED expression, LED pattern, and mood |
+| **Emotions** | `happy`, `sad`, `angry`, `sleepy`, `neutral`, `surprised`, `confused` | Updates OLED facial expression, LED color pattern, and mood |
 | **Movements** | `dance`, `nod`, `shake`, `look`, `wave`, `wiggle` | Dispatches dual-servo routines with non-blocking easing |
-| **Conversation** | `chat`, `greet`, `tell_joke`, `encourage`, `goodbye`, `compliment`, `tell_fact`, `roast_playfully`, `quiet_mode` | Natural language companion triggers |
-| **Display** | `show_time`, `show_date`, `show_datetime` | Updates OLED info screen |
-| **Utilities** | `status`, `reset_expression`, `show_battery` | System diagnostics & posture reset |
+| **Display** | `show_date`, `show_time`, `show_temperature`, `show_timer` | Dedicated OLED screens: local date, digital clock, real ambient temperature, and countdown timer |
