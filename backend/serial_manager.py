@@ -131,6 +131,11 @@ class SerialManager:
 
         if self.is_simulated:
             logger.info(f"[VIRTUAL HARDWARE SIMULATION]: {raw_msg.strip()}")
+            if command_payload.get("type") == "timer":
+                if command_payload.get("action") == "update":
+                    self.virtual_display = "timer"
+                elif command_payload.get("action") == "cancel":
+                    self.virtual_display = "time"
             if "emotion" in command_payload:
                 self.virtual_expression = command_payload["emotion"]
             if "movement" in command_payload:

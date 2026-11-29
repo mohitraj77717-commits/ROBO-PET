@@ -32,7 +32,6 @@ class RobotController:
     def _handle_timer_expired(self, label: str):
         """Called when a timer reaches 0."""
         logger.info(f"Triggering alert for expired timer: {label}")
-        self.execute_command("wiggle", "movements")
         self.serial_mgr.send_command({
             "type": "alert",
             "reason": "timer_expired",
@@ -42,8 +41,8 @@ class RobotController:
     def _handle_timer_tick(self, remaining: int, total: int, label: str):
         """Called on every countdown tick to update ESP32 OLED."""
         self.serial_mgr.send_command({
-            "type": "cmd",
-            "display": "show_timer",
+            "type": "timer",
+            "action": "update",
             "remaining": remaining,
             "total": total,
             "label": label
@@ -53,11 +52,8 @@ class RobotController:
         """Called when active countdown timer is cancelled to notify ESP32 OLED."""
         logger.info("Sending timer cancellation to ESP32 OLED")
         self.serial_mgr.send_command({
-            "type": "cmd",
-            "display": "show_timer",
-            "remaining": 0,
-            "total": 0,
-            "cancelled": True
+            "type": "timer",
+            "action": "cancel"
         })
 
     def execute_ai_intent(self, ai_output: Dict[str, Any]) -> Dict[str, Any]:
